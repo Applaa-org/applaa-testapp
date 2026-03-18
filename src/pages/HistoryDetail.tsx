@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useParams, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { mockWalks, type WalkRecord } from "../data/walks";
 
 function formatDateLong(iso: string) {
@@ -15,33 +15,33 @@ function formatDateLong(iso: string) {
 }
 
 export default function HistoryDetail() {
-  // Use a safe typed params object so TypeScript knows about walkId
-  const params = useParams() as { walkId?: string };
-  const router = useRouter();
-
+  // Read walkId from the URL in a simple, SSR-safe way
   const [walk, setWalk] = React.useState<WalkRecord | null>(null);
 
   React.useEffect(() => {
-    if (!params.walkId) return;
+    if (typeof window === "undefined") return;
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    const last = parts[parts.length - 1] ?? "";
+    const walkId = decodeURIComponent(last);
 
     function findWalk(id: string): WalkRecord | null {
-      // Try localStorage history first
-      if (typeof window !== "undefined") {
+      try {
         const raw = localStorage.getItem("walkeasy_history");
         if (raw) {
-          try {
-            const arr = JSON.parse(raw) as WalkRecord[];
-            const found = arr.find((w) => w.id === id);
-            if (found) return found;
-          } catch {}
+          const arr = JSON.parse(raw) as WalkRecord[];
+          const match = arr.find((w) => w.id === id);
+          if (match) return match;
         }
+      } catch {
+        // fall through to mock data
       }
-      // fallback to mock data
       return mockWalks.find((w) => w.id === id) ?? null;
     }
 
-    setWalk(findWalk(decodeURIComponent(params.walkId)));
-  }, [params.walkId]);
+    if (walkId) {
+      setWalk(findWalk(walkId));
+    }
+  }, []);
 
   if (!walk) {
     return (
@@ -73,7 +73,7 @@ export default function HistoryDetail() {
       </nav>
 
       <button
-        onClick={() => router.history.back()}
+        onClick={() => window.history.back()}
         className="mb-4 text-indigo-600 hover:underline text-sm focus:outline-none"
         aria-label="Go back"
       >
