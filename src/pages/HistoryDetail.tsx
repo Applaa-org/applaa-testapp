@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useParams, useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { mockWalks, type WalkRecord } from "../data/walks";
 
 function formatDateLong(iso: string) {
@@ -15,14 +15,21 @@ function formatDateLong(iso: string) {
 }
 
 export default function HistoryDetail() {
-  // Use a safe typed params object so TypeScript knows about walkId
-  const params = useParams() as { walkId?: string };
+  // Use the router location to extract the walkId from the URL path.
+  // This avoids using useParams which expects a specific argument shape here.
   const router = useRouter();
+  const pathname = router.state.location.pathname;
+  const walkId = React.useMemo(() => {
+    if (!pathname) return undefined;
+    const parts = pathname.split("/");
+    const last = parts[parts.length - 1];
+    return last ? decodeURIComponent(last) : undefined;
+  }, [pathname]);
 
   const [walk, setWalk] = React.useState<WalkRecord | null>(null);
 
   React.useEffect(() => {
-    if (!params.walkId) return;
+    if (!walkId) return;
 
     function findWalk(id: string): WalkRecord | null {
       // Try localStorage history first
@@ -33,15 +40,18 @@ export default function HistoryDetail() {
             const arr = JSON.parse(raw) as WalkRecord[];
             const found = arr.find((w) => w.id === id);
             if (found) return found;
-          } catch {}
+          } catch {
+            // ignore parse errors
+          }
         }
       }
+
       // fallback to mock data
       return mockWalks.find((w) => w.id === id) ?? null;
     }
 
-    setWalk(findWalk(decodeURIComponent(params.walkId)));
-  }, [params.walkId]);
+    setWalk(findWalk(walkId));
+  }, [walkId]);
 
   if (!walk) {
     return (
